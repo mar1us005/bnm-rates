@@ -47,6 +47,14 @@ bnm-rates convert 1500 MDL EUR --date 2026-11-30
 
 Documentația interactivă e la `/docs`.
 
+## Pornire cu Docker
+
+```bash
+docker compose up --build
+```
+
+Aplicația pornește pe http://localhost:8000. Imaginea rulează cu un utilizator fără drepturi de administrator și are verificare de sănătate (healthcheck). Baza cu cursurile se păstrează în volumul `data`, deci istoricul rămâne după repornire.
+
 ## Structura
 
 ```text
