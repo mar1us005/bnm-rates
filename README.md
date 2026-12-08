@@ -75,4 +75,4 @@ serves it through a FastAPI API, a CLI and a Chart.js dashboard: rate on any dat
 rate), Decimal-exact conversion between any two currencies (respecting nominals), history and change. 14 tests
 against a simulated BNM server, CI with GitHub Actions.
 
-Autor: **Dicusară Marius**
+Autor: **Dicusară Marius** · Licență: [MIT](LICENSE)
