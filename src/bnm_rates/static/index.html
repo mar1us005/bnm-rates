@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cursul BNM</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root { --ink:#1d1d22; --muted:#6b6b76; --line:#e4e4ea; --accent:#4b3fd6; --up:#c62f3a; --down:#0f8f6a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:#f7f7fa; }
+  main { max-width:1000px; margin:0 auto; padding:28px 20px 60px; }
+  header { display:flex; justify-content:space-between; align-items:end; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  h1 { margin:0; font-size:26px; } .muted { color:var(--muted); }
+  button, select, input { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#fff; }
+  button.primary { background:var(--accent); color:#fff; border:0; cursor:pointer; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; }
+  .card, .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card .code { color:var(--muted); font-size:13px; } .card .rate { font-size:26px; font-weight:650; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  .grid { display:grid; grid-template-columns: 1fr 2fr; gap:12px; margin-top:12px; }
+  .panel h2 { margin:0 0 10px; font-size:17px; }
+  form { display:grid; gap:8px; } .row { display:flex; gap:8px; } .row > * { flex:1; }
+  .result { font-size:22px; font-weight:650; margin-top:6px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; }
+  td.n { text-align:right; font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Cursul oficial BNM</h1><div class="muted" id="date">Se încarcă…</div></div>
+    <button class="primary" id="sync">Actualizează de la BNM</button>
+  </header>
+  <section class="cards" id="cards"></section>
+  <div class="grid">
+    <section class="panel">
+      <h2>Convertor</h2>
+      <form id="convert">
+        <input id="amount" value="100" inputmode="decimal" aria-label="Suma">
+        <div class="row"><select id="from" aria-label="Din"></select><select id="to" aria-label="În"></select></div>
+        <button class="primary">Convertește</button>
+      </form>
+      <div class="result" id="result"></div><div class="muted" id="rate"></div>
+    </section>
+    <section class="panel">
+      <h2>Evoluția cursului</h2>
+      <div class="row" style="margin-bottom:8px"><select id="code"></select>
+        <select id="days"><option value="30">30 de zile</option><option value="90" selected>90 de zile</option><option value="365">1 an</option></select></div>
+      <canvas id="chart" height="150"></canvas>
+    </section>
+  </div>
+  <section class="panel" style="margin-top:12px"><h2>Toate valutele</h2><table id="table"></table></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const json = async (url, options) => { const r = await fetch(url, options); const body = await r.json(); if (!r.ok) throw new Error(body.detail); return body; };
+let chart;
+
+async function load() {
+  try {
+    const data = await json("/api/rates");
+    $("date").textContent = `Curs valabil din ${new Date(data.date).toLocaleDateString("ro-RO")}`;
+    const codes = ["MDL", ...data.rates.map((r) => r.code)];
+    for (const [id, value] of [["from", "EUR"], ["to", "MDL"], ["code", "EUR"]]) {
+      $(id).innerHTML = (id === "code" ? codes.slice(1) : codes).map((c) => `<option>${esc(c)}</option>`).join("");
+      $(id).value = value;
+    }
+    $("table").innerHTML = "<tr><th>Valuta</th><th>Denumire</th><th>Unități</th><th>MDL</th></tr>" + data.rates.map((r) =>
+      `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${r.nominal}</td><td class="n">${esc(r.value)}</td></tr>`).join("");
+    const summary = await json("/api/summary?days=30");
+    $("cards").innerHTML = summary.map((s) => `<div class="card"><div class="code">${esc(s.code)} → MDL</div>
+      <div class="rate">${esc(s.rate)}</div><div class="${s.change.startsWith("-") ? "down" : "up"}">${esc(s.change)} (${esc(s.percent)}%) în 30 de zile</div></div>`).join("");
+    convert(); draw();
+  } catch (error) {
+    $("date").textContent = `${error.message} Apasă „Actualizează de la BNM”.`;
+  }
+}
+
+async function convert(event) {
+  event?.preventDefault();
+  try {
+    const r = await json(`/api/convert?amount=${encodeURIComponent($("amount").value)}&from=${$("from").value}&to=${$("to").value}`);
+    $("result").textContent = `${r.result} ${r.to}`;
+    $("rate").textContent = `1 ${r.from} = ${r.rate} ${r.to}, cursul din ${new Date(r.date).toLocaleDateString("ro-RO")}`;
+  } catch (error) { $("result").textContent = ""; $("rate").textContent = error.message; }
+}
+
+async function draw() {
+  const data = await json(`/api/history/${$("code").value}?days=${$("days").value}`);
+  const config = { type: "line", data: { labels: data.points.map((p) => p.date), datasets: [{ label: `${data.code} → MDL`,
+    data: data.points.map((p) => Number(p.rate)), borderColor: "#4b3fd6", pointRadius: 0, tension: 0.2 }] },
+    options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 6 } } } } };
+  chart?.destroy();
+  chart = new Chart($("chart"), config);
+}
+
+$("convert").addEventListener("submit", convert);
+["code", "days"].forEach((id) => $(id).addEventListener("change", draw));
+$("sync").addEventListener("click", async () => {
+  $("sync").disabled = true; $("sync").textContent = "Se descarcă…";
+  try { await json("/api/sync?days=90", { method: "POST" }); await load(); }
+  catch (error) { alert(error.message); }
+  finally { $("sync").disabled = false; $("sync").textContent = "Actualizează de la BNM"; }
+});
+load();
+</script>
+</body>
+</html>
