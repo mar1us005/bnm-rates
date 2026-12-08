@@ -9,6 +9,7 @@ description = "Cursurile oficiale BNM: istoric în SQLite, convertor, API și gr
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Dicusară Marius" }]
+license = "MIT"
 dependencies = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
